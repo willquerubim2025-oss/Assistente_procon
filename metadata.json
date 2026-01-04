@@ -1,0 +1,8 @@
+
+{
+  "name": "Assistente Procon - Gerador de CIP",
+  "description": "Aplicativo profissional para transcrição de atendimentos do PROCON e geração automática de Cartas de Informação Preliminar (CIP) utilizando IA.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
