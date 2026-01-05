@@ -5,9 +5,10 @@ import { ContractOperation } from '../types';
 interface ContractFlowDisplayProps {
   operations: ContractOperation[];
   onBack: () => void;
+  onGenerateCip: (operation: ContractOperation) => void;
 }
 
-const ContractFlowDisplay: React.FC<ContractFlowDisplayProps> = ({ operations, onBack }) => {
+const ContractFlowDisplay: React.FC<ContractFlowDisplayProps> = ({ operations, onBack, onGenerateCip }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const selectedOp = operations.find(op => op.id === selectedId);
@@ -127,7 +128,21 @@ const ContractFlowDisplay: React.FC<ContractFlowDisplayProps> = ({ operations, o
               </div>
             </div>
 
-            <div className="p-6 border-t border-slate-100 flex justify-end">
+            <div className="p-6 border-t border-slate-100 flex justify-end space-x-4">
+              <button
+                onClick={() => {
+                  if (selectedOp) {
+                    onGenerateCip(selectedOp);
+                    setSelectedId(null);
+                  }
+                }}
+                className="px-8 py-3 bg-green-600 text-white rounded-xl font-bold hover:bg-green-700 transition-all shadow-md flex items-center space-x-2"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span>Texto CIP</span>
+              </button>
               <button
                 onClick={() => setSelectedId(null)}
                 className="px-8 py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition-all shadow-md"

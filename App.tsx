@@ -43,7 +43,8 @@ const App: React.FC = () => {
       setCipDraft(draft);
       setStage('edit_cip');
     } catch (err: any) {
-      setError("Falha ao gerar o documento CIP.");
+      console.error("Erro no handleGenerateCip:", err);
+      setError(err.message || "Falha ao gerar o documento CIP.");
       setStage('review_transcription');
     } finally {
       setIsProcessing(false);
@@ -117,6 +118,33 @@ const App: React.FC = () => {
       setCipDraft(refined);
     } catch (err: any) {
       setError("Falha ao refinar o documento com as sugestões.");
+    }
+  };
+
+  const handleGenerateCipFromFlowDetails = async (operation: ContractOperation) => {
+    setIsProcessing(true);
+    setStage('generating_flow_cip');
+    setError(null);
+    try {
+      const draft = await gemini.generateCipFromFlowDetails({
+        banco: operation.banco,
+        operacao: operation.operacao,
+        contratoOrigem: operation.contratoOrigem,
+        contratoNovo: operation.contratoNovo,
+        valorLiberado: operation.valorLiberado,
+        aumentoDivida: operation.aumentoDivida,
+        aumentoCet: operation.aumentoCet,
+        desvantagens: operation.desvantagens,
+        detalhesCompletos: operation.detalhesCompletos
+      });
+      setCipDraft(draft);
+      setStage('edit_flow_cip');
+    } catch (err: any) {
+      console.error("Erro ao gerar CIP a partir dos detalhes:", err);
+      setError(err.message || "Falha ao gerar o documento CIP a partir dos detalhes.");
+      setStage('contract_flow');
+    } finally {
+      setIsProcessing(false);
     }
   };
 
@@ -214,7 +242,7 @@ const App: React.FC = () => {
                   <div className="pt-4 flex flex-wrap items-center justify-center md:justify-start gap-4">
                     <button
                       onClick={() => setStage('upload')}
-                      className="px-8 py-4 bg-blue-600 text-white rounded-xl font-bold text-lg hover:bg-blue-700 transition-all shadow-xl hover:shadow-blue-200 active:scale-95 flex items-center space-x-3"
+                      className="px-8 py-4 bg-green-600 text-white rounded-xl font-bold text-lg hover:bg-green-700 transition-all shadow-xl hover:shadow-green-200 active:scale-95 flex items-center space-x-3"
                     >
                       <span>Gerar Nova CIP</span>
                       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -223,7 +251,7 @@ const App: React.FC = () => {
                     </button>
                     <button
                       onClick={() => setStage('consult_upload')}
-                      className="px-8 py-4 bg-white text-blue-600 border-2 border-blue-600 rounded-xl font-bold text-lg hover:bg-blue-50 transition-all active:scale-95 flex items-center space-x-3"
+                      className="px-8 py-4 bg-white text-green-600 border-2 border-green-600 rounded-xl font-bold text-lg hover:bg-green-50 transition-all active:scale-95 flex items-center space-x-3"
                     >
                       <span>Gerar Consulta</span>
                       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -391,7 +419,8 @@ const App: React.FC = () => {
           {stage === 'contract_flow' && (
             <ContractFlowDisplay 
               operations={contractOperations} 
-              onBack={() => setStage('edit_consigned')} 
+              onBack={() => setStage('edit_consigned')}
+              onGenerateCip={handleGenerateCipFromFlowDetails}
             />
           )}
 
@@ -423,7 +452,7 @@ const App: React.FC = () => {
             </div>
           )}
 
-          {(stage === 'edit_cip' || stage === 'edit_analysis' || stage === 'edit_consigned' || stage === 'edit_consult') && (
+          {(stage === 'edit_cip' || stage === 'edit_analysis' || stage === 'edit_consigned' || stage === 'edit_consult' || stage === 'edit_flow_cip') && (
             <CipEditor 
               content={cipDraft} 
               setContent={setCipDraft} 
@@ -433,6 +462,23 @@ const App: React.FC = () => {
               showFlowButton={stage === 'edit_consigned'}
               isLoading={isProcessing}
             />
+          )}
+
+          {stage === 'generating_flow_cip' && (
+            <div className="max-w-md mx-auto text-center py-20 space-y-6">
+              <div className="relative inline-block">
+                <div className="w-24 h-24 border-4 border-blue-100 border-t-green-500 rounded-full animate-spin"></div>
+                <div className="absolute inset-0 flex items-center justify-center">
+                    <svg className="w-8 h-8 text-green-500 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                </div>
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-slate-800">Gerando CIP a partir dos Detalhes</h3>
+                <p className="text-slate-500 mt-2">Transformando a análise técnica em um documento CIP fundamentado.</p>
+              </div>
+            </div>
           )}
 
           {stage === 'final' && (

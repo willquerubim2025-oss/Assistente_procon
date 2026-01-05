@@ -88,15 +88,38 @@ export const generateCipFromTranscription = async (transcription: TranscriptionE
     ${transcriptionText}
   `;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-3-pro-preview',
-    contents: prompt,
-    config: {
-      temperature: 0.7,
-    }
-  });
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-flash-preview',
+      contents: [
+        {
+          parts: [
+            { text: prompt }
+          ]
+        }
+      ],
+      config: {
+        temperature: 0.7,
+      }
+    });
 
-  return response.text || "Erro ao gerar a CIP.";
+    if (!response || !response.text) {
+      console.error("Resposta inválida da API:", response);
+      throw new Error("A resposta da API não contém texto.");
+    }
+
+    return response.text;
+  } catch (error: any) {
+    console.error("Erro ao gerar CIP:", error);
+    console.error("Detalhes do erro:", {
+      message: error.message,
+      stack: error.stack,
+      response: error.response,
+      status: error.status,
+      code: error.code
+    });
+    throw new Error(error.message || "Falha ao gerar o documento CIP.");
+  }
 };
 
 export const generateConsultFromTranscription = async (transcription: TranscriptionEntry[]): Promise<string> => {
@@ -119,15 +142,26 @@ export const generateConsultFromTranscription = async (transcription: Transcript
     ${transcriptionText}
   `;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-3-pro-preview',
-    contents: prompt,
-    config: {
-      temperature: 0.7,
-    }
-  });
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-flash-preview',
+      contents: [
+        {
+          parts: [
+            { text: prompt }
+          ]
+        }
+      ],
+      config: {
+        temperature: 0.7,
+      }
+    });
 
-  return response.text || "Erro ao gerar a consulta.";
+    return response.text || "Erro ao gerar a consulta.";
+  } catch (error: any) {
+    console.error("Erro ao gerar consulta:", error);
+    throw new Error(error.message || "Falha ao gerar o documento de consulta.");
+  }
 };
 
 export const analyzeResponseAgainstCip = async (cipFile: Blob, supplierResponseFile: Blob): Promise<string> => {
@@ -155,7 +189,7 @@ export const analyzeResponseAgainstCip = async (cipFile: Blob, supplierResponseF
   `;
 
   const response = await ai.models.generateContent({
-    model: 'gemini-3-pro-preview',
+    model: 'gemini-3-flash-preview',
     contents: [
       {
         parts: [
@@ -204,7 +238,7 @@ export const analyzeConsignedContracts = async (activeFile: Blob, inactiveFile: 
   `;
 
   const response = await ai.models.generateContent({
-    model: 'gemini-3-pro-preview',
+    model: 'gemini-3-flash-preview',
     contents: [
       {
         parts: [
@@ -252,39 +286,113 @@ export const identifyContractFlows = async (analysisText: string): Promise<Contr
     ${analysisText}
   `;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-3-pro-preview',
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            id: { type: Type.STRING },
-            banco: { type: Type.STRING },
-            contratoOrigem: { type: Type.STRING },
-            contratoNovo: { type: Type.STRING },
-            operacao: { type: Type.STRING },
-            situacao: { type: Type.STRING, enum: ['Ativo', 'Inativo'] },
-            valorLiberado: { type: Type.STRING },
-            aumentoCet: { type: Type.STRING },
-            aumentoDivida: { type: Type.STRING },
-            desvantagens: { type: Type.STRING },
-            detalhesCompletos: { type: Type.STRING }
-          },
-          required: ["id", "banco", "contratoOrigem", "contratoNovo", "operacao", "situacao", "valorLiberado", "aumentoCet", "aumentoDivida", "desvantagens", "detalhesCompletos"]
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-flash-preview',
+      contents: [
+        {
+          parts: [
+            { text: prompt }
+          ]
+        }
+      ],
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              id: { type: Type.STRING },
+              banco: { type: Type.STRING },
+              contratoOrigem: { type: Type.STRING },
+              contratoNovo: { type: Type.STRING },
+              operacao: { type: Type.STRING },
+              situacao: { type: Type.STRING, enum: ['Ativo', 'Inativo'] },
+              valorLiberado: { type: Type.STRING },
+              aumentoCet: { type: Type.STRING },
+              aumentoDivida: { type: Type.STRING },
+              desvantagens: { type: Type.STRING },
+              detalhesCompletos: { type: Type.STRING }
+            },
+            required: ["id", "banco", "contratoOrigem", "contratoNovo", "operacao", "situacao", "valorLiberado", "aumentoCet", "aumentoDivida", "desvantagens", "detalhesCompletos"]
+          }
         }
       }
-    }
-  });
+    });
+
+    return JSON.parse(response.text || '[]');
+  } catch (e: any) {
+    console.error("Failed to parse flow analysis JSON", e);
+    throw new Error(e.message || "Falha ao identificar fluxo de contratos.");
+  }
+};
+
+export const generateCipFromFlowDetails = async (operationDetails: {
+  banco: string;
+  operacao: string;
+  contratoOrigem: string;
+  contratoNovo: string;
+  valorLiberado: string;
+  aumentoDivida: string;
+  aumentoCet: string;
+  desvantagens: string;
+  detalhesCompletos: string;
+}): Promise<string> => {
+  const prompt = `
+    Com base na seguinte análise técnica de sucessão contratual, gere o corpo técnico de uma Carta de Informação Preliminar (CIP).
+    
+    REGRAS CRÍTICAS:
+    1. NÃO inclua cabeçalhos de identificação de dados pessoal (Nome, CPF, RG, Endereço).
+    2. NÃO inclua espaços em branco para preenchimento de dados do consumidor.
+    3. FOCO TOTAL na descrição dos fatos, análise técnica e fundamentação jurídica.
+    4. LINGUAGEM: Use um tom formal e profissional, porém CLARO E ACESSÍVEL. Evite juridiquês excessivo ou termos técnicos desnecessariamente complexos. O objetivo é que o fornecedor e o consumidor entendam perfeitamente os pontos levantados.
+    
+    A estrutura deve ser:
+    - DESCRIÇÃO DOS FATOS: Um relato objetivo do ocorrido, incluindo informações sobre a operação contratual analisada.
+    - ANÁLISE TÉCNICA E FUNDAMENTAÇÃO JURÍDICA: Avaliação baseada no CDC de forma direta, destacando os vícios e irregularidades identificados.
+    - REQUERIMENTOS: O que se espera para resolver o conflito, incluindo revisão dos contratos e adequação às normas de proteção ao consumidor.
+    
+    DADOS DA OPERAÇÃO CONTRATUAL:
+    Banco/Instituição: ${operationDetails.banco}
+    Tipo de Operação: ${operationDetails.operacao}
+    Contrato de Origem: ${operationDetails.contratoOrigem}
+    Contrato Novo: ${operationDetails.contratoNovo}
+    Valor Liberado: ${operationDetails.valorLiberado}
+    Aumento da Dívida: ${operationDetails.aumentoDivida}
+    Variação de CET: ${operationDetails.aumentoCet}
+    
+    DESVANTAGENS E VÍCIOS IDENTIFICADOS:
+    ${operationDetails.desvantagens}
+    
+    ANÁLISE TÉCNICA COMPLETA:
+    ${operationDetails.detalhesCompletos}
+  `;
 
   try {
-    return JSON.parse(response.text || '[]');
-  } catch (e) {
-    console.error("Failed to parse flow analysis JSON", e);
-    throw new Error("Falha ao identificar fluxo de contratos.");
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-flash-preview',
+      contents: [
+        {
+          parts: [
+            { text: prompt }
+          ]
+        }
+      ],
+      config: {
+        temperature: 0.7,
+      }
+    });
+
+    if (!response || !response.text) {
+      console.error("Resposta inválida da API:", response);
+      throw new Error("A resposta da API não contém texto.");
+    }
+
+    return response.text;
+  } catch (error: any) {
+    console.error("Erro ao gerar CIP a partir dos detalhes:", error);
+    throw new Error(error.message || "Falha ao gerar o documento CIP a partir dos detalhes.");
   }
 };
 
@@ -303,13 +411,24 @@ export const refineCipWithSuggestions = async (currentCip: string, suggestions: 
     Retorne apenas o texto atualizado.
   `;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-3-flash-preview',
-    contents: prompt,
-    config: {
-      temperature: 0.7,
-    }
-  });
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-flash-preview',
+      contents: [
+        {
+          parts: [
+            { text: prompt }
+          ]
+        }
+      ],
+      config: {
+        temperature: 0.7,
+      }
+    });
 
-  return response.text || currentCip;
+    return response.text || currentCip;
+  } catch (error: any) {
+    console.error("Erro ao refinar CIP:", error);
+    throw new Error(error.message || "Falha ao refinar o documento com as sugestões.");
+  }
 };

@@ -107,6 +107,24 @@ const CipEditor: React.FC<CipEditorProps> = ({ content, setContent, onFinish, on
                 </button>
             )}
             <button
+                onClick={() => {
+                    const blob = new Blob([content], { type: 'text/plain' });
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `Documento_PROCON_${new Date().toISOString().slice(0, 10)}.txt`;
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                }}
+                disabled={isLoading || isRefining || !content.trim()}
+                className="w-full px-4 py-3 bg-slate-100 text-slate-700 rounded-xl font-bold hover:bg-slate-200 transition-all border border-slate-200 flex items-center justify-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Download TXT</span>
+            </button>
+            <button
                 onClick={onFinish}
                 disabled={isLoading || isRefining}
                 className="w-full px-4 py-3 bg-green-600 text-white rounded-xl font-bold hover:bg-green-700 transition-all shadow-md active:scale-95 flex items-center justify-center space-x-2 disabled:opacity-50"
